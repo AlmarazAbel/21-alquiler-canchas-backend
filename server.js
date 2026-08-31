@@ -4,6 +4,7 @@ import morgan from "morgan";
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import conectarDB from "./src/config/database.js";
+import usuarioRoutes from "./src/routes/usuario.routes.js";
 
 dotenv.config();
 
@@ -13,6 +14,8 @@ app.use(cors());
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
+
+app.use("/api/usuarios", usuarioRoutes);
 
 app.get("/", (req, res) => {
   res.json({
