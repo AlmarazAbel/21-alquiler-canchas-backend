@@ -64,3 +64,21 @@ export const obtenerUsuarios = async (req, res) => {
     });
   }
 };
+export const obtenerUsuarioPorId = async (req, res) => {
+  try {
+    const usuario = await Usuario.findById(req.params.id).select("-password");
+
+    if (!usuario) {
+      return res.status(404).json({
+        mensaje: "Usuario no encontrado",
+      });
+    }
+
+    res.status(200).json(usuario);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      mensaje: "Error al obtener el usuario",
+    });
+  }
+};
