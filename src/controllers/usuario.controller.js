@@ -1,5 +1,7 @@
 import Usuario from "../models/Usuario.js";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 
 export const registrarUsuario = async (req, res) => {
   try {
@@ -66,6 +68,12 @@ export const obtenerUsuarios = async (req, res) => {
 };
 export const obtenerUsuarioPorId = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        mensaje: "El ID del usuario no es válido",
+      });
+    }
+
     const usuario = await Usuario.findById(req.params.id).select("-password");
 
     if (!usuario) {
@@ -84,13 +92,47 @@ export const obtenerUsuarioPorId = async (req, res) => {
 };
 export const actualizarUsuario = async (req, res) => {
   try {
+    const { nombre, apellido, email, password } = req.body;
+
+    
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        mensaje: "El ID del usuario no es válido",
+      });
+    }
+    if (req.usuario.rol !== "admin" && req.usuario.id !== req.params.id) {
+      return res.status(403).json({
+        mensaje: "No tenés permisos para modificar este usuario",
+      });
+    }
+
+    const datosActualizar = {};
+
+    if (nombre !== undefined) datosActualizar.nombre = nombre;
+    if (apellido !== undefined) datosActualizar.apellido = apellido;
+    if (email !== undefined) datosActualizar.email = email;
+
+    if (password !== undefined) {
+      datosActualizar.password = await bcrypt.hash(password, 10);
+    }
+
+    if (req.usuario.rol === "admin" && req.body.rol !== undefined) {
+      datosActualizar.rol = req.body.rol;
+    }
+
+    if (Object.keys(datosActualizar).length === 0) {
+      return res.status(400).json({
+        mensaje: "No hay datos válidos para actualizar",
+      });
+    }
+
     const usuarioActualizado = await Usuario.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      datosActualizar,
       {
         new: true,
         runValidators: true,
-      }
+      },
     ).select("-password");
 
     if (!usuarioActualizado) {
@@ -105,6 +147,7 @@ export const actualizarUsuario = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       mensaje: "Error al actualizar el usuario",
     });
@@ -112,6 +155,12 @@ export const actualizarUsuario = async (req, res) => {
 };
 export const eliminarUsuario = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        mensaje: "El ID del usuario no es válido",
+      });
+    }
+
     const usuarioEliminado = await Usuario.findByIdAndDelete(req.params.id);
 
     if (!usuarioEliminado) {
@@ -127,6 +176,75 @@ export const eliminarUsuario = async (req, res) => {
     console.error(error);
     res.status(500).json({
       mensaje: "Error al eliminar el usuario",
+    });
+  }
+};
+
+export const iniciarSesion = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        mensaje: "El email y la contraseña son obligatorios",
+      });
+    }
+
+    const usuario = await Usuario.findOne({ email });
+
+    if (!usuario) {
+      return res.status(401).json({
+        mensaje: "Email o contraseña incorrectos",
+      });
+    }
+
+    if (!usuario.activo) {
+      return res.status(403).json({
+        mensaje: "El usuario está desactivado",
+      });
+    }
+
+    const passwordCorrecta = await bcrypt.compare(password, usuario.password);
+
+    if (!passwordCorrecta) {
+      return res.status(401).json({
+        mensaje: "Email o contraseña incorrectos",
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id: usuario._id,
+        rol: usuario.rol,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "1h",
+      },
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      mensaje: "Inicio de sesión correcto",
+      usuario: {
+        id: usuario._id,
+        nombre: usuario.nombre,
+        apellido: usuario.apellido,
+        email: usuario.email,
+        rol: usuario.rol,
+      },
+    });
+  } catch (error) {
+    console.error("Error al iniciar sesión:", error);
+
+    res.status(500).json({
+      mensaje: "Error al iniciar sesión",
     });
   }
 };

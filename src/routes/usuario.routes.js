@@ -4,15 +4,21 @@ import {
   obtenerUsuarios,
   obtenerUsuarioPorId,
   actualizarUsuario,
-  eliminarUsuario
+  eliminarUsuario,
+  iniciarSesion,
 } from "../controllers/usuario.controller.js";
+import { verificarToken } from "../middlewares/auth.middleware.js";
+import { verificarRol } from "../middlewares/rol.middleware.js";
 
 const router = Router();
 
 router.post("/registro", registrarUsuario);
-router.get("/", obtenerUsuarios);
-router.get("/:id", obtenerUsuarioPorId);
-router.put("/:id", actualizarUsuario);
-router.delete("/:id", eliminarUsuario);
+router.post("/login", iniciarSesion);
+
+router.get("/", verificarToken, verificarRol("admin"), obtenerUsuarios);
+router.get("/:id", verificarToken, obtenerUsuarioPorId);
+
+router.put("/:id", verificarToken, actualizarUsuario);
+router.delete("/:id", verificarToken, verificarRol("admin"), eliminarUsuario);
 
 export default router;
