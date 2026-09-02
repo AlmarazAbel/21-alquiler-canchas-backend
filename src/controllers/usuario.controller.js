@@ -369,3 +369,84 @@ export const verificarEmail = async (req, res) => {
     });
   }
 };
+export const reenviarCodigo = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // Verificar que llegue el email
+    if (!email) {
+      return res.status(400).json({
+        mensaje: "El email es obligatorio",
+      });
+    }
+
+    // Normalizar email
+    const emailNormalizado = email.toLowerCase().trim();
+
+    // Buscar usuario
+    const usuario = await Usuario.findOne({
+      email: emailNormalizado,
+    });
+
+    if (!usuario) {
+      return res.status(404).json({
+        mensaje: "Usuario no encontrado",
+      });
+    }
+
+    // Verificar si ya está verificado
+    if (usuario.emailVerificado) {
+      return res.status(400).json({
+        mensaje: "El email ya está verificado",
+      });
+    }
+
+    // Generar nuevo código de 6 dígitos
+    const nuevoCodigo = Math.floor(
+      100000 + Math.random() * 900000,
+    ).toString();
+
+    // El nuevo código vence en 10 minutos
+    const nuevaExpiracion = new Date(
+      Date.now() + 10 * 60 * 1000,
+    );
+
+    // Guardar nuevo código
+    usuario.codigoVerificacion = nuevoCodigo;
+    usuario.codigoVerificacionExpira = nuevaExpiracion;
+
+    await usuario.save();
+
+    // Enviar nuevo código
+    await transporter.sendMail({
+      from: `"Alquiler de Canchas" <no-reply@alquilerdecanchas.com>`,
+      to: usuario.email,
+      subject: "Nuevo código de verificación",
+      html: `
+        <h2>Nuevo código de verificación</h2>
+
+        <p>Hola ${usuario.nombre},</p>
+
+        <p>
+          Solicitaste un nuevo código para verificar tu dirección de email.
+        </p>
+
+        <h1>${nuevoCodigo}</h1>
+
+        <p>
+          Este código tiene una validez de 10 minutos.
+        </p>
+      `,
+    });
+
+    return res.status(200).json({
+      mensaje: "Se envió un nuevo código de verificación a tu email",
+    });
+  } catch (error) {
+    console.error("Error al reenviar código:", error);
+
+    return res.status(500).json({
+      mensaje: "Error al reenviar el código de verificación",
+    });
+  }
+};
