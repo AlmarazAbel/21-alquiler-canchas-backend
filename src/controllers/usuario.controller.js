@@ -146,6 +146,7 @@ export const actualizarUsuario = async (req, res) => {
         mensaje: "El ID del usuario no es válido",
       });
     }
+
     if (req.usuario.rol !== "admin" && req.usuario.id !== req.params.id) {
       return res.status(403).json({
         mensaje: "No tenés permisos para modificar este usuario",
@@ -162,8 +163,14 @@ export const actualizarUsuario = async (req, res) => {
       datosActualizar.password = await bcrypt.hash(password, 10);
     }
 
+    // Solo un administrador puede cambiar el rol
     if (req.usuario.rol === "admin" && req.body.rol !== undefined) {
       datosActualizar.rol = req.body.rol;
+    }
+
+    // Solo un administrador puede activar/desactivar usuarios
+    if (req.usuario.rol === "admin" && req.body.activo !== undefined) {
+      datosActualizar.activo = req.body.activo;
     }
 
     if (Object.keys(datosActualizar).length === 0) {
