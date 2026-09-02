@@ -259,7 +259,11 @@ export const iniciarSesion = async (req, res) => {
         mensaje: "Email o contraseña incorrectos",
       });
     }
-
+if (!usuario.emailVerificado) {
+  return res.status(403).json({
+    mensaje: "Debés verificar tu email antes de iniciar sesión",
+  });
+}
     const token = jwt.sign(
       {
         id: usuario._id,
@@ -293,6 +297,75 @@ export const iniciarSesion = async (req, res) => {
 
     res.status(500).json({
       mensaje: "Error al iniciar sesión",
+    });
+  }
+};
+export const verificarEmail = async (req, res) => {
+  try {
+    const { email, codigo } = req.body;
+
+    // Verificar que lleguen los datos
+    if (!email || !codigo) {
+      return res.status(400).json({
+        mensaje: "El email y el código son obligatorios",
+      });
+    }
+
+    // Normalizar email
+    const emailNormalizado = email.toLowerCase().trim();
+
+    // Buscar usuario
+    const usuario = await Usuario.findOne({
+      email: emailNormalizado,
+    });
+
+    if (!usuario) {
+      return res.status(404).json({
+        mensaje: "Usuario no encontrado",
+      });
+    }
+
+    // Verificar si ya está verificado
+    if (usuario.emailVerificado) {
+      return res.status(400).json({
+        mensaje: "El email ya está verificado",
+      });
+    }
+
+    // Verificar que el código coincida
+    if (usuario.codigoVerificacion !== codigo) {
+      return res.status(400).json({
+        mensaje: "El código de verificación es incorrecto",
+      });
+    }
+
+    // Verificar que el código no haya expirado
+    if (
+      !usuario.codigoVerificacionExpira ||
+      Date.now() > usuario.codigoVerificacionExpira.getTime()
+    ) {
+      return res.status(400).json({
+        mensaje: "El código de verificación ha expirado",
+      });
+    }
+
+    // Verificar email
+    usuario.emailVerificado = true;
+
+    // Eliminar el código utilizado
+    usuario.codigoVerificacion = null;
+    usuario.codigoVerificacionExpira = null;
+
+    await usuario.save();
+
+    return res.status(200).json({
+      mensaje: "Email verificado correctamente",
+    });
+  } catch (error) {
+    console.error("Error al verificar email:", error);
+
+    return res.status(500).json({
+      mensaje: "Error al verificar el email",
     });
   }
 };
