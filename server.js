@@ -7,7 +7,9 @@ import conectarDB from "./src/config/database.js";
 import usuarioRoutes from "./src/routes/usuario.routes.js";
 
 dotenv.config();
-
+console.log("MAILTRAP_HOST:", process.env.MAILTRAP_HOST);
+console.log("MAILTRAP_PORT:", process.env.MAILTRAP_PORT);
+console.log("MAILTRAP_USER:", process.env.MAILTRAP_USER);
 const app = express();
 
 app.use(cors());

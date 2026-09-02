@@ -2,6 +2,7 @@ import Usuario from "../models/Usuario.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { transporter } from "../utils/mailer.js";
 
 export const registrarUsuario = async (req, res) => {
   try {
@@ -14,8 +15,13 @@ export const registrarUsuario = async (req, res) => {
       });
     }
 
+    // Normalizar email
+    const emailNormalizado = email.toLowerCase().trim();
+
     // Verificar si el email ya está registrado
-    const usuarioExistente = await Usuario.findOne({ email });
+    const usuarioExistente = await Usuario.findOne({
+      email: emailNormalizado,
+    });
 
     if (usuarioExistente) {
       return res.status(400).json({
@@ -26,24 +32,66 @@ export const registrarUsuario = async (req, res) => {
     // Encriptar contraseña
     const passwordEncriptada = await bcrypt.hash(password, 10);
 
+    // Generar código de verificación de 6 dígitos
+    const codigoVerificacion = Math.floor(
+      100000 + Math.random() * 900000,
+    ).toString();
+
+    // El código vence en 10 minutos
+    const codigoVerificacionExpira = new Date(
+      Date.now() + 10 * 60 * 1000,
+    );
+
     // Crear usuario
     const nuevoUsuario = new Usuario({
       nombre,
       apellido,
-      email,
+      email: emailNormalizado,
       password: passwordEncriptada,
+      emailVerificado: false,
+      codigoVerificacion,
+      codigoVerificacionExpira,
     });
 
     await nuevoUsuario.save();
 
+    // Enviar email
+    await transporter.sendMail({
+      from: `"Alquiler de Canchas" <no-reply@alquilerdecanchas.com>`,
+      to: nuevoUsuario.email,
+      subject: "Verificación de email",
+      html: `
+        <h2>¡Bienvenido a Alquiler de Canchas!</h2>
+
+        <p>Hola ${nuevoUsuario.nombre},</p>
+
+        <p>
+          Gracias por registrarte. Para verificar tu dirección de email,
+          utilizá el siguiente código:
+        </p>
+
+        <h1>${codigoVerificacion}</h1>
+
+        <p>
+          Este código tiene una validez de 10 minutos.
+        </p>
+
+        <p>
+          Si no realizaste este registro, podés ignorar este mensaje.
+        </p>
+      `,
+    });
+
     res.status(201).json({
-      mensaje: "Usuario registrado correctamente",
+      mensaje:
+        "Usuario registrado correctamente. Revisá tu email para verificar tu cuenta.",
       usuario: {
         id: nuevoUsuario._id,
         nombre: nuevoUsuario.nombre,
         apellido: nuevoUsuario.apellido,
         email: nuevoUsuario.email,
         rol: nuevoUsuario.rol,
+        emailVerificado: nuevoUsuario.emailVerificado,
       },
     });
   } catch (error) {

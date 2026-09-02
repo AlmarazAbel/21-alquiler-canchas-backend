@@ -51,6 +51,20 @@ const usuarioSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    emailVerificado: {
+      type: Boolean,
+      default: false,
+    },
+
+    codigoVerificacion: {
+      type: String,
+      default: null,
+    },
+
+    codigoVerificacionExpira: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
