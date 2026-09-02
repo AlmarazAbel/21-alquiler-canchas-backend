@@ -38,11 +38,9 @@ export const registrarUsuario = async (req, res) => {
     ).toString();
 
     // El código vence en 10 minutos
-    const codigoVerificacionExpira = new Date(
-      Date.now() + 10 * 60 * 1000,
-    );
-
-    // Crear usuario
+    const codigoVerificacionExpira = new Date(Date.now() + 10 * 60 * 1000);
+    const ultimoCodigoEnviado = new Date();
+    
     const nuevoUsuario = new Usuario({
       nombre,
       apellido,
@@ -51,6 +49,7 @@ export const registrarUsuario = async (req, res) => {
       emailVerificado: false,
       codigoVerificacion,
       codigoVerificacionExpira,
+      ultimoCodigoEnviado,
     });
 
     await nuevoUsuario.save();
@@ -142,7 +141,6 @@ export const actualizarUsuario = async (req, res) => {
   try {
     const { nombre, apellido, email, password } = req.body;
 
-    
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({
         mensaje: "El ID del usuario no es válido",
@@ -259,11 +257,11 @@ export const iniciarSesion = async (req, res) => {
         mensaje: "Email o contraseña incorrectos",
       });
     }
-if (!usuario.emailVerificado) {
-  return res.status(403).json({
-    mensaje: "Debés verificar tu email antes de iniciar sesión",
-  });
-}
+    if (!usuario.emailVerificado) {
+      return res.status(403).json({
+        mensaje: "Debés verificar tu email antes de iniciar sesión",
+      });
+    }
     const token = jwt.sign(
       {
         id: usuario._id,
@@ -400,20 +398,31 @@ export const reenviarCodigo = async (req, res) => {
         mensaje: "El email ya está verificado",
       });
     }
+// Verificar que hayan pasado 60 segundos desde el último envío
+if (usuario.ultimoCodigoEnviado) {
+  const segundosTranscurridos =
+    (Date.now() - usuario.ultimoCodigoEnviado.getTime()) / 1000;
 
+  if (segundosTranscurridos < 60) {
+    const segundosRestantes = Math.ceil(
+      60 - segundosTranscurridos,
+    );
+
+    return res.status(429).json({
+      mensaje: `Debés esperar ${segundosRestantes} segundos antes de solicitar otro código`,
+    });
+  }
+}
     // Generar nuevo código de 6 dígitos
-    const nuevoCodigo = Math.floor(
-      100000 + Math.random() * 900000,
-    ).toString();
+    const nuevoCodigo = Math.floor(100000 + Math.random() * 900000).toString();
 
     // El nuevo código vence en 10 minutos
-    const nuevaExpiracion = new Date(
-      Date.now() + 10 * 60 * 1000,
-    );
+    const nuevaExpiracion = new Date(Date.now() + 10 * 60 * 1000);
 
     // Guardar nuevo código
     usuario.codigoVerificacion = nuevoCodigo;
     usuario.codigoVerificacionExpira = nuevaExpiracion;
+    usuario.ultimoCodigoEnviado = new Date();
 
     await usuario.save();
 
